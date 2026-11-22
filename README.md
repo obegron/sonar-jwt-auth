@@ -1,4 +1,4 @@
-# sonar-jwt-auth
+# [![compat-latest](https://github.com/obegron/sonar-jwt-auth/actions/workflows/compat-latest.yml/badge.svg)](https://github.com/obegron/sonar-jwt-auth/actions/workflows/compat-latest.yml) sonar-jwt-auth
 
 Let CI jobs submit SonarQube scanner reports with a short-lived **OIDC JWT** — for example a Kubernetes ServiceAccount token — instead of a
 stored SonarQube token. SonarQube Server has no built-in support for external-issuer tokens; this adds it for the **Community Build**.
