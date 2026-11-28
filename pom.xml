@@ -25,7 +25,7 @@
       </rules></configuration></execution></executions>
     </plugin>
     <plugin>
-      <artifactId>maven-jar-plugin</artifactId><version>3.4.2</version>
+      <artifactId>maven-jar-plugin</artifactId><version>3.5.1</version>
       <configuration><archive><manifestEntries><Premain-Class>io.github.obegron.sonarjwt.JwtAuthAgent</Premain-Class></manifestEntries></archive></configuration>
     </plugin>
   </plugins></build>
