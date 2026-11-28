@@ -16,7 +16,7 @@
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
-    <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin>
+    <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.6.1</version></plugin>
     <plugin>
       <artifactId>maven-enforcer-plugin</artifactId><version>3.5.0</version>
       <executions><execution><id>server-jar</id><goals><goal>enforce</goal></goals><phase>validate</phase><configuration><rules>
