@@ -144,7 +144,8 @@ public class JwtServiceAuthentication implements ServiceAuthentication {
         UserDto again = selectOurs(ok.login()); // lost a race against another node/process: the user exists now
         if (again != null && again.isActive()) return again;
         Log.throttledWarn(LOG, "provfail:" + ok.login(), "jwt-auth: provisioning '" + ok.login() + "' failed: " + e);
-        return ours != null && ours.isActive() ? ours : null;
+        // The latest lookup supersedes the pre-sync record, even if the user disappeared.
+        return null;
       }
     }
   }

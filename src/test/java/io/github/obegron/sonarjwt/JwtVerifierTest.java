@@ -301,6 +301,18 @@ class JwtVerifierTest {
     assertTrue(pattern.matcher("payments-api").matches() && pattern.matcher("Some.Other:key_1").matches());
   }
 
+  @Test void firstRequestAfterIdleWaitsForFreshKeysAndNeverUsesExpiredCache() throws Exception {
+    Cluster c = new Cluster("http://t", "k1"); c.publish(web, ISS);
+    JwtVerifier v = verifier(config(source("t", "http://t", ".*", "uu")));
+    assertInstanceOf(JwtVerifier.Accepted.class, v.verify(token(c, Map.of())));
+    clock.advance(Duration.ofHours(7));
+    assertInstanceOf(JwtVerifier.Accepted.class, v.verify(token(c, Map.of())));
+    assertEquals(4, fetches); // discovery and JWKS twice
+    web.clear();
+    clock.advance(Duration.ofHours(7));
+    assertInstanceOf(JwtVerifier.Rejected.class, v.verify(token(c, Map.of())));
+  }
+
   @Test void aRefreshReturningNoKeysKeepsTheWorkingOnes() throws Exception {
     Cluster c = new Cluster("http://t", "k1"); c.publish(web, ISS);
     JwtVerifier v = verifier(config(source("t", "http://t", ".*", "uu")));
@@ -438,6 +450,7 @@ class JwtVerifierTest {
 
   @Test void configRequiresLiteralLoginPrefixAndSaneAllowedPaths() {
     String head = "{\"name\":\"a\",\"issuer\":\"https://i\",\"audiences\":[\"x\"],";
+    assertThrows(IllegalArgumentException.class, () -> AuthConfig.parse(config(head + "\"allowedPathPrefixes\":null,\"rules\":[{\"subject\":\".*\",\"login\":\"fixed-user\"}]}")));
     assertThrows(IllegalArgumentException.class, () -> AuthConfig.parse(config(head + "\"rules\":[{\"subject\":\".*\",\"login\":\"${sa}\"}]}")));
     assertThrows(IllegalArgumentException.class, () -> AuthConfig.parse(config(head + "\"allowedPathPrefixes\":[\"/api/../x\"],\"rules\":[{\"subject\":\".*\",\"login\":\"fixed-user\"}]}")));
   }

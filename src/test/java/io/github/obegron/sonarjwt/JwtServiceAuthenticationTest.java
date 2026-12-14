@@ -125,6 +125,17 @@ class JwtServiceAuthenticationTest {
     assertEquals(Optional.empty(), auth().authenticate(request(jwt("system:serviceaccount:team:fixed"), "/api/server/version")));
   }
 
+  @Test void failedResyncCannotRestoreADeactivatedUser() throws Exception {
+    UserDto active = user("ci-team-bot9", true, "jwt-auth");
+    UserDto inactive = user("ci-team-bot9", false, "jwt-auth");
+    when(users.selectByExternalIdAndIdentityProvider(dbSession, "ci_team_bot", "jwt-auth"))
+        .thenReturn(active, active, inactive);
+    when(registrar.register(any())).thenThrow(new IllegalStateException("sync failed"));
+    assertTrue(auth().authenticate(request(jwt("system:serviceaccount:team:bot"), "/api/server/version")).isEmpty());
+    verify(registrar).register(any());
+    verifyNoInteractions(sessions);
+  }
+
   @Test void aLoserOfAProvisioningRaceStillGetsTheUser() throws Exception {
     UserDto created = user("ci-team-bot9", true, "jwt-auth");
     when(users.selectByExternalIdAndIdentityProvider(dbSession, "ci_team_bot", "jwt-auth")).thenReturn(null, null, created); // appears after the failed insert

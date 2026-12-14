@@ -8,9 +8,9 @@ On a version where an internal API it uses is missing it **switches itself off w
 **Download a release** — <https://github.com/obegron/sonar-jwt-auth/releases> — and verify it. The Docker and Helm routes below use files from this repository, so work inside a clone:
 ```bash
 git clone https://github.com/obegron/sonar-jwt-auth && cd sonar-jwt-auth
-gh release download v0.1.3 -R obegron/sonar-jwt-auth            # or download sonar-jwt-auth-0.1.3.jar and SHA256SUMS from the release page
+gh release download v0.1.4 -R obegron/sonar-jwt-auth            # or download sonar-jwt-auth-0.1.4.jar and SHA256SUMS from the release page
 gh attestation verify sonar-jwt-auth-*.jar -R obegron/sonar-jwt-auth     # optional: proves it was built by this repo's CI (docs/OPERATIONS.md#verifying-a-release)
-sha256sum -c SHA256SUMS && mkdir -p docker && cp sonar-jwt-auth-0.1.3.jar docker/sonar-jwt-auth.jar     # run from a checkout of this repo, for the Docker route
+sha256sum -c SHA256SUMS && mkdir -p docker && cp sonar-jwt-auth-0.1.4.jar docker/sonar-jwt-auth.jar     # run from a checkout of this repo, for the Docker route
 ```
 Each release also publishes the init-container image `ghcr.io/obegron/sonar-jwt-auth-init:<version>` (public), which the Helm values use as is.
 
@@ -45,7 +45,7 @@ kubectl -n sonarqube create configmap sonar-jwt-auth-config --from-file=jwt-auth
 ```json
 { "name": "jenkins", "issuer": "https://kubernetes.default.svc.cluster.local", "jwksFile": "/opt/sonarqube/jwt-auth/jenkins-jwks.json", ... }
 ```
-The file is re-read within ~10 seconds of a change (a removed key stops working then). Kubernetes only changes its signing keys when an operator rotates them: re-export then (a CronJob can do it).
+Re-export the JWKS when Kubernetes rotates signing keys. A CronJob can do this. Once the cached file is 10 seconds old, the next request triggers a background refresh. Removed keys stop working after a successful refresh. See [key caching and expiry](OPERATIONS.md#security-model-and-what-it-does-not-do).
 
 **C. Any OIDC issuer reachable over https** (Jenkins OIDC provider, a cloud IdP, a Kubernetes cluster exposed through an Ingress with TLS):
 `"discoveryUrl": "https://oidc.example.org"`. The `jwks_uri` it announces must be https and on the same host (`allowForeignJwksHost` to relax).
@@ -136,7 +136,7 @@ kubectl create namespace sonarqube
 kubectl -n sonarqube create configmap sonar-jwt-auth-config --from-file=jwt-auth.json=my-jwt-auth.json     # your config from step 4
 helm upgrade --install sonarqube sonarqube/sonarqube -n sonarqube -f deploy/helm/values-sonar-jwt-auth.yaml --set monitoringPasscode=<secret>
 ```
-The values use the published init image `ghcr.io/obegron/sonar-jwt-auth-init:0.1.3` (the tag must match the SonarQube version you tested against, see [OPERATIONS.md](OPERATIONS.md#compatibility)). If you build and host your own, replace the registry **and the tag** in the values file.
+The values use the published init image `ghcr.io/obegron/sonar-jwt-auth-init:0.1.4` (the tag must match the SonarQube version you tested against, see [OPERATIONS.md](OPERATIONS.md#compatibility)). If you build and host your own, replace the registry **and the tag** in the values file.
 **Database:** recent chart versions no longer bundle PostgreSQL — without `jdbcOverwrite` SonarQube uses its embedded H2, which is for evaluation only. For production configure an external database as usual.
 This install path is run for real, with the official chart, by the `k8s-e2e` CI job.
 ### c) Together with sonarqube-community-branch-plugin

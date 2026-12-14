@@ -117,18 +117,19 @@ final class KeySet {
   /** Start fetching in the background (used right after the config is loaded). */
   void warmUp() { refreshAsync(false); }
 
-  /** The key for {@code kid}. An unknown kid triggers one rate-limited refresh that the caller waits for (max 3s); a stale cache refreshes in the background. */
+  /** Refresh in the background while cached keys are usable. Treat an expired cache like a cold start. */
   PublicKey find(String kid) {
     PublicKey k = keys.get(kid);
-    boolean fresh = Duration.between(fetchedAt, clock.instant()).compareTo(source.jwksFile != null ? FILE_TTL : TTL) < 0;
-    if (k == null || !fresh) refreshAsync(k == null);
-    if (Duration.between(fetchedAt, clock.instant()).compareTo(MAX_STALE) > 0) return null;
-    return keys.get(kid);
+    Duration age = Duration.between(fetchedAt, clock.instant());
+    if (k == null || age.compareTo(source.jwksFile != null ? FILE_TTL : TTL) >= 0)
+      refreshAsync(k == null || age.compareTo(MAX_STALE) > 0);
+    return expired() ? null : keys.get(kid);
   }
 
+  private boolean expired() { return Duration.between(fetchedAt, clock.instant()).compareTo(MAX_STALE) > 0; }
+
   /**
-   * Only the thread that starts a fetch may wait for it (max 3 s), plus everyone while no key has ever been loaded.
-   * Other callers return immediately, so unauthenticated traffic cannot park more than one request thread per source.
+   * Only the thread that starts a fetch may wait for it (max 3 s), unless there are no usable cached keys.
    */
   private void refreshAsync(boolean wait) {
     Future<?> f; boolean leader = false;
@@ -138,7 +139,7 @@ final class KeySet {
       else if (Duration.between(lastAttempt, now).compareTo(MIN_RETRY) < 0) return;
       else { lastAttempt = now; f = inflight = EXEC.submit(this::doRefresh); leader = true; }
     }
-    if (wait && (leader || keys.isEmpty())) {
+    if (wait && (leader || keys.isEmpty() || expired())) {
       try { f.get(WAIT_SECONDS, TimeUnit.SECONDS); }
       catch (InterruptedException e) { Thread.currentThread().interrupt(); }
       catch (Exception ignored) { /* logged by doRefresh; the caller just sees "no key" */ }

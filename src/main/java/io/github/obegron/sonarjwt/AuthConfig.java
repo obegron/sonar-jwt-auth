@@ -30,6 +30,9 @@ public final class AuthConfig {
       "/api/server/version", "/api/qualityprofiles/search", "/api/languages/list", "/api/features/list", "/api/metrics/search",
       "/api/analysis_cache/get", "/api/projects/create", "/api/project_branches/list", "/api/project_pull_requests/list", "/api/new_code_periods/show", "/batch/project");
 
+  private static final List<String> PATHS_WITH_QUALITY_GATE = java.util.stream.Stream.concat(
+      DEFAULT_ALLOWED_PATHS.stream(), java.util.stream.Stream.of("/api/ce/task", "/api/qualitygates/project_status")).toList();
+
   public List<Source> sources = List.of();
 
   /** Non-fatal findings from {@link #validate()}; logged when the config is loaded. */
@@ -79,10 +82,7 @@ public final class AuthConfig {
     String effectiveDiscoveryUrl() { return discoveryUrl == null || discoveryUrl.isBlank() ? issuer : discoveryUrl; }
     List<String> effectiveAllowedPaths() {
       if (!allowedPathPrefixes.isEmpty()) return allowedPathPrefixes;
-      if (!allowQualityGateWait) return DEFAULT_ALLOWED_PATHS;
-      List<String> p = new ArrayList<>(DEFAULT_ALLOWED_PATHS);
-      p.add("/api/ce/task"); p.add("/api/qualitygates/project_status");
-      return p;
+      return allowQualityGateWait ? PATHS_WITH_QUALITY_GATE : DEFAULT_ALLOWED_PATHS;
     }
   }
 
@@ -134,8 +134,9 @@ public final class AuthConfig {
       if (s.audiences == null || s.audiences.isEmpty()) problems.add(n + ": at least one audience is required");
       if (s.rules == null || s.rules.isEmpty()) problems.add(n + ": at least one rule is required");
       if (s.maxTokenLifetimeSeconds < 0) problems.add(n + ": maxTokenLifetimeSeconds must be >= 0");
-      if (s.allowedPathPrefixes != null) for (String ap : s.allowedPathPrefixes)
-        if (!ap.equals("*") && (!ap.startsWith("/") || ap.contains("..") || ap.contains("%") || ap.contains(";"))) problems.add(n + ": bad allowedPathPrefixes entry: " + ap);
+      if (s.allowedPathPrefixes == null) problems.add(n + ": allowedPathPrefixes must be a list");
+      else for (String ap : s.allowedPathPrefixes)
+        if (ap == null || (!ap.equals("*") && (!ap.startsWith("/") || ap.contains("..") || ap.contains("%") || ap.contains(";")))) problems.add(n + ": bad allowedPathPrefixes entry: " + ap);
       if (s.clockSkewSeconds < 0 || s.clockSkewSeconds > 600) problems.add(n + ": clockSkewSeconds must be 0..600");
       if (s.issuer != null && s.jwksFile == null) {
         String url = s.jwksUri != null ? s.jwksUri : s.effectiveDiscoveryUrl();

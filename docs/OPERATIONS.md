@@ -41,7 +41,8 @@ This proves *where and how* an artifact was built (this repo, this workflow, thi
 - A JWT session can only call the scanner endpoints in `allowedPathPrefixes`, and with `projectKeyPattern` only the projects it names. Requests whose path
   looks like routing tricks (`..`, `;`, `%`, `//`) are refused.
 - **Denials surface as HTTP 401** with the reason in the SonarQube log (SonarQube's authentication layer cannot return 403 from this hook).
-  JWKS stop working after the next refresh (every ≤10 min; a cached key set is trusted for at most 6 h if the issuer is unreachable).
+- **Signing keys refresh on demand.** After initial loading, the next request triggers a background refresh once the cache is 10 minutes old for a remote JWKS or 10 seconds old for a file. An unknown key ID can trigger an earlier refresh. Attempts are at least 10 seconds apart.
+  A successful refresh replaces the cached keys. Failed or empty refreshes leave the previous keys usable for at most 6 hours from the last successful load. After that, requests wait up to 3 seconds for fresh keys and fail if none arrive.
 - The extension cannot see which permissions a group holds: do not put a group with *Administer* in `groups`.
 - Any identity with *Execute Analysis* can read global settings including secured ones (SonarQube lets scanners do that); `projectKeyPattern` cannot hide them.
 - Widening `allowedPathPrefixes` weakens project scoping (only the built-in scanner endpoints are scoped precisely).
